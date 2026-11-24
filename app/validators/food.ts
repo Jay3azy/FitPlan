@@ -1,4 +1,5 @@
 import vine from '@vinejs/vine'
+import type { DatabaseQueryBuilderContract } from '@adonisjs/lucid/types/querybuilder'
 
 /**
  * categoryId debe ser una subcategoria real (hoja) de food_categories;
@@ -25,7 +26,11 @@ export const updateFoodValidator = (foodId: number) =>
       .string()
       .trim()
       .maxLength(20)
-      .unique({ table: 'foods', column: 'code', filter: (db) => { db.whereNot('id', foodId) } }),
+      .unique({
+        table: 'foods',
+        column: 'code',
+        filter: (db: DatabaseQueryBuilderContract) => { db.whereNot('id', foodId) },
+      }),
     name: vine.string().trim().maxLength(100),
     categoryId: vine.number().exists({ table: 'food_categories', column: 'id' }),
     calories: vine.number().min(0),

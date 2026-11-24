@@ -1,4 +1,5 @@
 import vine from '@vinejs/vine'
+import type { DatabaseQueryBuilderContract } from '@adonisjs/lucid/types/querybuilder'
 
 export const createConditionValidator = vine.create({
   code: vine.string().trim().maxLength(20).unique({ table: 'conditions', column: 'code' }),
@@ -14,7 +15,11 @@ export const updateConditionValidator = (conditionId: number) =>
       .string()
       .trim()
       .maxLength(20)
-      .unique({ table: 'conditions', column: 'code', filter: (db) => { db.whereNot('id', conditionId) } }),
+      .unique({
+        table: 'conditions',
+        column: 'code',
+        filter: (db: DatabaseQueryBuilderContract) => { db.whereNot('id', conditionId) },
+      }),
     name: vine.string().trim().maxLength(50),
     description: vine.string().trim().maxLength(200).optional(),
     maxSodiumMg: vine.number().positive().optional(),

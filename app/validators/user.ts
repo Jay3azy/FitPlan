@@ -1,4 +1,5 @@
 import vine from '@vinejs/vine'
+import type { DatabaseQueryBuilderContract } from '@adonisjs/lucid/types/querybuilder'
 import { cedulaEcuatoriana } from '#validators/rules/cedula_ecuatoriana'
 
 const email = () => vine.string().email().maxLength(254)
@@ -40,12 +41,12 @@ export const updateUserValidator = (userId: number) =>
     email: email().unique({
       table: 'users',
       column: 'email',
-      filter: (db) => { db.whereNot('id', userId) },
+      filter: (db: DatabaseQueryBuilderContract) => { db.whereNot('id', userId) },
     }),
     cedula: cedula().unique({
       table: 'users',
       column: 'cedula',
-      filter: (db) => { db.whereNot('id', userId) },
+      filter: (db: DatabaseQueryBuilderContract) => { db.whereNot('id', userId) },
     }),
     birthDate: vine.date().optional(),
     roleId: vine.number().exists({ table: 'roles', column: 'id' }),

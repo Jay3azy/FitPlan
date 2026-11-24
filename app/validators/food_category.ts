@@ -1,4 +1,5 @@
 import vine from '@vinejs/vine'
+import type { DatabaseQueryBuilderContract } from '@adonisjs/lucid/types/querybuilder'
 
 /**
  * parentCategoryId es opcional: si viene, debe existir en food_categories
@@ -22,7 +23,11 @@ export const updateFoodCategoryValidator = (categoryId: number) =>
       .string()
       .trim()
       .maxLength(20)
-      .unique({ table: 'food_categories', column: 'code', filter: (db) => { db.whereNot('id', categoryId) } }),
+      .unique({
+        table: 'food_categories',
+        column: 'code',
+        filter: (db: DatabaseQueryBuilderContract) => { db.whereNot('id', categoryId) },
+      }),
     name: vine.string().trim().maxLength(50),
     description: vine.string().trim().maxLength(200).optional(),
     parentCategoryId: vine
