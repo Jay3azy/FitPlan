@@ -177,10 +177,13 @@ médicas, 4 alergias y **2 usuarios de prueba**:
 (Ambas cédulas son válidas según el algoritmo oficial, para poder editar
 esos usuarios desde la Administración sin fallar la validación.)
 
-El seeder **no crea alimentos**: eso se hace a propósito desde
-**Administración → Alimentos**, para poder demostrar en video el
-requisito del dropdown dependiente (categoría → subcategoría). Crea al
-menos uno antes de probar el diario de comidas del cliente.
+Además, [`database/seeders/food_seeder.ts`](database/seeders/food_seeder.ts)
+precarga **24 alimentos** (2-3 por cada subcategoría, con valores
+nutricionales de referencia aproximados) para que el Diario de comidas
+del cliente funcione desde el primer arranque, sin tener que crear nada
+a mano primero. Para el video, de todas formas crea al menos un
+alimento nuevo desde **Administración → Alimentos** para demostrar en
+vivo el dropdown dependiente (categoría → subcategoría).
 
 ## Ejecutar en desarrollo
 
