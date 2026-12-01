@@ -1,0 +1,194 @@
+@layouts.app({ title: 'Diario de comidas' })
+  @page({ title: 'Diario de comidas', description: 'Registra lo que comiste y te calculamos las calorías y macros automáticamente.' })
+    @let(treeJson = JSON.stringify(categoryTree.map((p) => ({
+      id: p.id,
+      name: p.name,
+      subcategories: p.subcategories.map((s) => ({
+        id: s.id,
+        name: s.name,
+        foods: s.foods.map((f) => ({ id: f.id, name: f.name })),
+      })),
+    }))))
+    @let(prevDate = date.minus({ days: 1 }).toSQLDate())
+    @let(nextDate = date.plus({ days: 1 }).toSQLDate())
+
+    <div class="sidebar-layout">
+      @include('partials/client_sidebar')
+
+      <div class="sidebar-layout__content">
+        <div class="panel">
+          <div class="table__actions" style="justify-content: space-between; margin-bottom: 12px;">
+            @link({ route: 'client.meal_logs.index', routeOptions: { qs: { date: prevDate } }, class: 'btn btn--secondary btn--sm' })
+              ← Día anterior
+            @end
+            <strong>{{ date.setLocale('es').toFormat("cccc d 'de' LLLL") }}</strong>
+            @if(!isToday)
+              @link({ route: 'client.meal_logs.index', routeOptions: { qs: { date: nextDate } }, class: 'btn btn--secondary btn--sm' })
+                Día siguiente →
+              @end
+            @else
+              <span></span>
+            @end
+          </div>
+
+          @if(!hasWeight)
+            @alert.root({ variant: 'destructive' })
+              @!alert.title({ text: 'Registra tu peso en "Mi peso" para poder calcular tu meta diaria de calorías y macros.' })
+            @end
+          @end
+
+          <div class="form-grid" style="margin-bottom: 16px;">
+            @each(item in [
+              { label: 'Calorías (kcal)', total: totals.calories, goal: goals ? goals.calories : null },
+              { label: 'Proteína (g)', total: totals.proteinG, goal: goals ? goals.proteinG : null },
+              { label: 'Carbohidratos (g)', total: totals.carbsG, goal: goals ? goals.carbsG : null },
+              { label: 'Grasa (g)', total: totals.fatG, goal: goals ? goals.fatG : null },
+            ])
+              <div class="field">
+                <span class="field__label">{{ item.label }}</span>
+                <p style="font-size: 20px; font-weight: 600; margin: 2px 0;">
+                  {{ Math.round(item.total) }}{{ item.goal ? ` / ${item.goal}` : '' }}
+                </p>
+              </div>
+            @end
+          </div>
+
+          @if(recommendations.length > 0)
+            <div class="checklist" style="margin-bottom: 20px;">
+              @each(message in recommendations)
+                @alert.root({ variant: 'success' })
+                  @!alert.title({ text: message })
+                @end
+              @end
+            </div>
+          @end
+
+          @section({ title: 'Agregar comida', description: 'Elige categoría → subcategoría → alimento (nunca se escribe el id a mano) y cuántos gramos comiste.' })
+            @form({ route: 'client.meal_logs.store', method: 'POST' })
+              <input type="hidden" name="consumedAt" value="{{ date.toSQLDate() }}" />
+              <script id="mealTreeData" type="application/json">{{{ treeJson }}}</script>
+              <div
+                x-data="{
+                  tree: JSON.parse(document.getElementById('mealTreeData').textContent),
+                  parentId: '',
+                  categoryId: '',
+                  foodId: '',
+                  get subcategories() {
+                    const parent = this.tree.find((p) => String(p.id) === String(this.parentId))
+                    return parent ? parent.subcategories : []
+                  },
+                  get foods() {
+                    const sub = this.subcategories.find((s) => String(s.id) === String(this.categoryId))
+                    return sub ? sub.foods : []
+                  },
+                }"
+              >
+                <div class="form-grid">
+                  <div class="field">
+                    <label class="field__label" for="parentCategoryUi">Categoría</label>
+                    <select
+                      id="parentCategoryUi"
+                      class="field__input"
+                      x-model="parentId"
+                      x-on:change="categoryId = ''; foodId = ''"
+                    >
+                      <option value="">Selecciona una categoría...</option>
+                      <template x-for="p in tree" :key="p.id">
+                        <option :value="p.id" x-text="p.name"></option>
+                      </template>
+                    </select>
+                  </div>
+
+                  <div class="field">
+                    <label class="field__label" for="subcategoryUi">Subcategoría</label>
+                    <select
+                      id="subcategoryUi"
+                      class="field__input"
+                      x-model="categoryId"
+                      x-on:change="foodId = ''"
+                    >
+                      <option value="">Selecciona primero la categoría...</option>
+                      <template x-for="sub in subcategories" :key="sub.id">
+                        <option :value="sub.id" x-text="sub.name"></option>
+                      </template>
+                    </select>
+                  </div>
+
+                  @field.root({ name: 'foodId' })
+                    @!field.label({ text: 'Alimento' })
+                    <select
+                      name="{{ $context.name }}"
+                      id="{{ $context.id }}"
+                      class="field__input"
+                      x-model="foodId"
+                      aria-describedby="{{ $context.hasErrors ? `${$context.id}-error` : '' }}"
+                    >
+                      <option value="">Selecciona primero la subcategoría...</option>
+                      <template x-for="food in foods" :key="food.id">
+                        <option :value="food.id" x-text="food.name"></option>
+                      </template>
+                    </select>
+                    @!field.error()
+                  @end
+
+                  @field.root({ name: 'grams' })
+                    @!field.label({ text: 'Gramos' })
+                    @!input.control({ type: 'number', step: '1', min: '1', placeholder: '150' })
+                    @!field.error()
+                  @end
+                </div>
+              </div>
+
+              <div class="form-actions">
+                @!button({ text: 'Agregar comida', type: 'submit', variant: 'primary' })
+              </div>
+            @end
+          @end
+
+          @section({ title: 'Comidas de este día' })
+            @if(entries.length === 0)
+              <p class="muted">Todavía no registras comidas este día.</p>
+            @else
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Alimento</th>
+                      <th>Gramos</th>
+                      <th>Calorías</th>
+                      <th>Proteína</th>
+                      <th>Carbos</th>
+                      <th>Grasa</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @each(entry in entries)
+                      @let(scale = entry.grams / 100)
+                      <tr>
+                        <td>{{ entry.food.name }}</td>
+                        <td>{{ entry.grams }} g</td>
+                        <td>{{ Math.round(entry.food.calories * scale) }}</td>
+                        <td>{{ Math.round(entry.food.protein * scale) }} g</td>
+                        <td>{{ Math.round(entry.food.carbs * scale) }} g</td>
+                        <td>{{ Math.round(entry.food.fat * scale) }} g</td>
+                        <td>
+                          @form({ route: 'client.meal_logs.destroy', routeParams: { id: entry.id }, method: 'DELETE' })
+                            <input type="hidden" name="date" value="{{ date.toSQLDate() }}" />
+                            <button type="submit" class="btn btn--secondary btn--sm">
+                              @svg('lucide:trash-2', { width: 14, height: 14 })
+                            </button>
+                          @end
+                        </td>
+                      </tr>
+                    @end
+                  </tbody>
+                </table>
+              </div>
+            @end
+          @end
+        </div>
+      </div>
+    </div>
+  @end
+@end

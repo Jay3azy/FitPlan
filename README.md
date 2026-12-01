@@ -1,14 +1,15 @@
-# NutriPlan — Administración
+# NutriPlan
 
-Panel de administración (MVC) que alimenta al **Core** de NutriPlan: una
-app de dietas personalizadas que genera un plan semanal según el
-objetivo del cliente (bajar de peso / ganar masa / mantenimiento), sus
-condiciones médicas (hipertensión, gota) y sus alergias, comparando los
-alimentos disponibles contra tablas nutricionales.
+App de dietas personalizadas: un **Core** para el cliente (perfil,
+registro de peso, diario de comidas con cálculo automático de calorías y
+macros, y una recomendación diaria) alimentado por una **Administración**
+(CRUD de los 6 catálogos: Usuarios, Alimentos, Categorías de alimentos,
+Objetivos, Condiciones médicas y Alergias).
 
-Este repositorio **no es el Core** (eso ya fue aprobado y entregado
-aparte como documento de análisis). Es la **Administración**: el CRUD de
-los 6 catálogos que el Core necesita para poder generar las dietas.
+El análisis original (ERD, clases, casos de uso, wireframes) ya fue
+aprobado y entregado aparte como documento de análisis; este repositorio
+es la implementación: Administración + Core del cliente, en el mismo
+proyecto AdonisJS.
 
 ## Catálogos administrados
 
@@ -20,6 +21,44 @@ los 6 catálogos que el Core necesita para poder generar las dietas.
 | **Objetivos** | Factor de ajuste calórico y proteína por kg según el objetivo del cliente. |
 | **Condiciones médicas** | Tope diario de sodio (hipertensión) o purinas (gota). |
 | **Alergias** | Excluyen automáticamente los alimentos vinculados. |
+
+## Core del cliente
+
+Un usuario con rol **CLIENTE** usa, aparte de la Administración, estas
+pantallas (menú lateral cuando inicia sesión):
+
+- **Mi perfil** (`/cliente/perfil`): elige su objetivo, marca sus
+  condiciones médicas y alergias, e ingresa su altura. Todo con
+  `<select>`/checkboxes sobre los catálogos de la Administración, nunca
+  texto libre.
+- **Mi peso** (`/cliente/pesos`): registra su peso de hoy. Un registro
+  por día — si vuelve a registrar el mismo día, se actualiza en vez de
+  duplicarse (así se "actualiza periódicamente").
+- **Diario de comidas** (`/cliente/comidas`): registra qué comió (con
+  un dropdown de 3 niveles — categoría → subcategoría → alimento,
+  reutilizando el mismo catálogo de Alimentos) y cuántos gramos. Se
+  calculan automáticamente las calorías, proteína, carbohidratos y
+  grasa de esa entrada y se suman al total del día.
+- **Dashboard** (`/dashboard`): resume el día — calorías y macros
+  consumidos vs. su meta diaria, más una recomendación por reglas
+  (nunca IA): cuánto le falta/sobró de calorías y proteína, y una
+  alerta si superó el tope de sodio o purinas de alguna de sus
+  condiciones.
+
+La meta diaria se calcula en
+[`app/services/nutrition_calculator.ts`](app/services/nutrition_calculator.ts)
+con una fórmula simple y documentable (sin pedir sexo/edad):
+
+- **Calorías** = peso (kg) × 24 × 1.2 (factor de actividad sedentaria
+  fijo) × `calorieAdjustmentFactor` del objetivo elegido.
+- **Proteína** = peso (kg) × `proteinFactorPerKg` del objetivo.
+- **Carbohidratos y grasa**: se reparten las calorías restantes (una
+  vez cubierta la proteína) en un ratio fijo ~50 % / ~30 % del total
+  calórico.
+
+Ambos campos (`calorieAdjustmentFactor`, `proteinFactorPerKg`) son
+exactamente los que ya existen en el catálogo **Objetivos** de la
+Administración — por eso ese catálogo los tiene.
 
 ## Requisitos de la administración (consigna del docente)
 
@@ -65,18 +104,26 @@ Este proyecto cumple explícitamente los 3 puntos pedidos:
 ```
 app/
   controllers/admin/      Controladores de los 6 catálogos
+  controllers/client/     Perfil, registro de peso, diario de comidas
+  controllers/dashboard_controller.ts   Resumen del día (o bienvenida si no es cliente)
   middleware/
-    admin_only_middleware.ts   Restringe /admin al rol ADMIN
+    admin_only_middleware.ts     Restringe /admin al rol ADMIN
+    cliente_only_middleware.ts   Restringe /cliente al rol CLIENTE
   models/                 Modelos Lucid (escritos a mano, sin auto-generación)
+  services/
+    nutrition_calculator.ts   Metas diarias + recomendación por reglas (sin IA)
   validators/
     rules/cedula_ecuatoriana.ts   Validación backend del dato sensible
 database/
-  migrations/             8 tablas
-  seeders/                Datos de demo (roles, catálogos, 1 usuario admin)
+  migrations/             13 tablas
+  seeders/                Datos de demo (roles, catálogos, 1 admin + 1 cliente)
 resources/views/
   pages/admin/            Vistas de cada catálogo (index/create/edit)
-  partials/admin_sidebar.edge   Navegación del módulo de administración
-start/routes.ts           Rutas /admin/* protegidas por auth + rol ADMIN
+  pages/client/           Perfil, peso, diario de comidas
+  pages/dashboard.edge    Resumen del día del cliente
+  partials/admin_sidebar.edge    Navegación del módulo de administración
+  partials/client_sidebar.edge   Navegación del Core del cliente
+start/routes.ts           /admin/* (rol ADMIN) y /cliente/* (rol CLIENTE)
 ```
 
 ## Requisitos previos
@@ -116,16 +163,24 @@ node ace migration:run
 node ace db:seed
 ```
 
-Esto crea las 8 tablas y las deja pobladas con: 3 roles, 13 categorías
+Esto crea las 13 tablas y las deja pobladas con: 3 roles, 13 categorías
 de alimentos (4 padres + 9 subcategorías), 3 objetivos, 2 condiciones
-médicas, 4 alergias y **1 usuario administrador de prueba**:
+médicas, 4 alergias y **2 usuarios de prueba**:
 
-| Campo | Valor |
-|---|---|
-| Email | `admin@nutriplan.test` |
-| Contraseña | `Admin1234` |
-| Cédula | `1712345675` (válida, para probar el formulario sin fallar la validación) |
-| Rol | ADMIN |
+| Campo | Admin | Cliente |
+|---|---|---|
+| Email | `admin@nutriplan.test` | `cliente@nutriplan.test` |
+| Contraseña | `Admin1234` | `Cliente1234` |
+| Cédula | `1712345675` | `1710034065` |
+| Rol | ADMIN | CLIENTE |
+
+(Ambas cédulas son válidas según el algoritmo oficial, para poder editar
+esos usuarios desde la Administración sin fallar la validación.)
+
+El seeder **no crea alimentos**: eso se hace a propósito desde
+**Administración → Alimentos**, para poder demostrar en video el
+requisito del dropdown dependiente (categoría → subcategoría). Crea al
+menos uno antes de probar el diario de comidas del cliente.
 
 ## Ejecutar en desarrollo
 
@@ -133,8 +188,16 @@ médicas, 4 alergias y **1 usuario administrador de prueba**:
 node ace serve --watch
 ```
 
-La app queda en `http://localhost:3333`. Inicia sesión con el usuario
-admin de arriba y entra a **Administración** en la barra de navegación.
+La app queda en `http://localhost:3333`.
+
+- Inicia sesión como **admin** para entrar a **Administración** y crear
+  los catálogos (empieza por un par de Alimentos, ya que el diario de
+  comidas del cliente los necesita).
+- Inicia sesión como **cliente** para usar el Core: completa **Mi
+  perfil** (objetivo + altura, opcionalmente condiciones/alergias),
+  registra tu peso en **Mi peso**, y ya puedes usar el **Diario de
+  comidas**; el **Dashboard** resume el día apenas tengas peso + objetivo
+  guardados.
 
 ## Despliegue
 
@@ -147,7 +210,7 @@ El repo incluye [`render.yaml`](render.yaml) con el build/start ya
 configurados:
 
 ```
-buildCommand: npm ci && node ace build
+buildCommand: npm ci --include=dev && node ace codegen && node ace build
 startCommand: cd build && npm ci --omit=dev && node ace.js migration:run --force && node ace.js db:seed && node bin/server.js
 ```
 
@@ -184,5 +247,5 @@ listos.
 
 ## Video explicativo
 
-_Pendiente — enlace al video (Loom/YouTube) explicando esta
-administración y cómo alimenta al Core._
+_Pendiente — enlace al video (Loom/YouTube) explicando la
+Administración, el Core del cliente, y cómo uno alimenta al otro._

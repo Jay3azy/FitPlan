@@ -1,0 +1,19 @@
+{{--
+  Navegación lateral del Core del cliente: perfil, peso y diario de
+  comidas. El resumen del día vive en el Dashboard principal.
+--}}
+@let(clientNav = [
+  { label: 'Dashboard', route: 'dashboard', icon: 'lucide:house' },
+  { label: 'Mi perfil', route: 'client.profile.edit', icon: 'lucide:user' },
+  { label: 'Mi peso', route: 'client.weight_logs.index', icon: 'lucide:scale' },
+  { label: 'Diario de comidas', route: 'client.meal_logs.index', icon: 'lucide:utensils' },
+])
+
+<nav class="sidebar-layout__nav">
+  @each(item in clientNav)
+    @navLink({ route: item.route, class: 'sidebar-layout__item' })
+      @svg(item.icon, { width: 15, height: 15 })
+      {{ item.label }}
+    @end
+  @end
+</nav>

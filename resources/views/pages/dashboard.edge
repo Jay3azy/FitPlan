@@ -1,17 +1,62 @@
 @layouts.app({ title: 'Dashboard' })
   @page()
-    <div class="empty">
-      <div class="empty__mark">
-        @svg('lucide:layout-grid', { width: 22, height: 22 })
+    @if(!isClient)
+      <div class="empty">
+        <div class="empty__mark">
+          @svg('lucide:layout-grid', { width: 22, height: 22 })
+        </div>
+        <h1>Bienvenido</h1>
+        <p>Usa <strong>Administración</strong> en el menú de arriba para gestionar los catálogos del sistema.</p>
       </div>
-      <h1>Your dashboard is ready</h1>
-      <p>
-        It's empty on purpose. A clean starting point with nothing to undo. Add your first route and component to begin.
-      </p>
-      <p class="mono" style="font-size: 12.5px; color: var(--subtle); margin-top: 4px;">
-        Start in
-        <span class="kbd">resources/views/pages/dashboard.edge</span>
-      </p>
-    </div>
+    @else
+      <div class="sidebar-layout">
+        @include('partials/client_sidebar')
+
+        <div class="sidebar-layout__content">
+          <div class="panel">
+            @section({ title: `Hola, ${user.firstName}`, description: 'Esto es lo que llevas comido hoy.' })
+              @if(!goals)
+                @alert.root({ variant: 'destructive' })
+                  @!alert.title({ text: 'Completa tu peso (en "Mi peso") y tu objetivo (en "Mi perfil") para ver tu meta diaria.' })
+                @end
+              @else
+                <div class="form-grid">
+                  @each(item in [
+                    { label: 'Calorías (kcal)', total: totals.calories, goal: goals.calories },
+                    { label: 'Proteína (g)', total: totals.proteinG, goal: goals.proteinG },
+                    { label: 'Carbohidratos (g)', total: totals.carbsG, goal: goals.carbsG },
+                    { label: 'Grasa (g)', total: totals.fatG, goal: goals.fatG },
+                  ])
+                    <div class="field">
+                      <span class="field__label">{{ item.label }}</span>
+                      <p style="font-size: 20px; font-weight: 600; margin: 2px 0;">
+                        {{ Math.round(item.total) }} / {{ item.goal }}
+                      </p>
+                    </div>
+                  @end
+                </div>
+              @end
+            @end
+
+            @section({ title: 'Recomendación de hoy' })
+              @each(message in recommendations)
+                @alert.root({ variant: 'success' })
+                  @!alert.title({ text: message })
+                @end
+              @end
+            @end
+
+            <div class="form-actions">
+              @link({ route: 'client.meal_logs.index', class: 'btn btn--primary btn--sm' })
+                Registrar una comida
+              @end
+              @link({ route: 'client.weight_logs.index', class: 'btn btn--secondary btn--sm' })
+                Actualizar mi peso
+              @end
+            </div>
+          </div>
+        </div>
+      </div>
+    @end
   @end
 @end

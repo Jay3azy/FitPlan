@@ -22,7 +22,7 @@ router
 
 router
   .group(() => {
-    router.on('/dashboard').render('pages/dashboard').as('dashboard')
+    router.get('/dashboard', [controllers.Dashboard, 'show']).as('dashboard')
     router.post('logout', [controllers.Session, 'destroy'])
 
     router
@@ -59,5 +59,27 @@ router
       })
       .prefix('/admin')
       .use(middleware.adminOnly())
+
+    /**
+     * Core del cliente: perfil (objetivo/condiciones/alergias/altura),
+     * registro de peso con historico, y diario de comidas con calculo
+     * automatico de calorias/macros. Solo para rol CLIENTE.
+     */
+    router
+      .group(() => {
+        router.get('perfil', [controllers.client.Profile, 'edit']).as('client.profile.edit')
+        router.put('perfil', [controllers.client.Profile, 'update']).as('client.profile.update')
+
+        router.get('pesos', [controllers.client.WeightLogs, 'index']).as('client.weight_logs.index')
+        router.post('pesos', [controllers.client.WeightLogs, 'store']).as('client.weight_logs.store')
+
+        router.get('comidas', [controllers.client.MealLogs, 'index']).as('client.meal_logs.index')
+        router.post('comidas', [controllers.client.MealLogs, 'store']).as('client.meal_logs.store')
+        router
+          .delete('comidas/:id', [controllers.client.MealLogs, 'destroy'])
+          .as('client.meal_logs.destroy')
+      })
+      .prefix('/cliente')
+      .use(middleware.clienteOnly())
   })
   .use(middleware.auth())

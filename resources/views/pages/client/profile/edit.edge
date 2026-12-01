@@ -1,0 +1,78 @@
+@layouts.app({ title: 'Mi perfil' })
+  @page({ title: 'Mi perfil', description: 'Tu objetivo, altura, condiciones y alergias se usan para calcular tu meta diaria de calorías y macros.' })
+    @let(selectedConditionIds = user.conditions.map((c) => String(c.id)))
+    @let(selectedAllergyIds = user.allergies.map((a) => String(a.id)))
+
+    <div class="sidebar-layout">
+      @include('partials/client_sidebar')
+
+      <div class="sidebar-layout__content">
+        <div class="panel" style="max-width: 640px;">
+          @form({ route: 'client.profile.update', method: 'PUT' })
+            <div class="form-grid">
+              @field.root({ name: 'objectiveId' })
+                @!field.label({ text: 'Objetivo' })
+                @!select.control({
+                  options: objectives.map((o) => ({
+                    value: o.id,
+                    name: o.name,
+                    isSelected: String(o.id) === String(old('objectiveId') ?? user.objectiveId ?? ''),
+                  })),
+                })
+                @!field.error()
+              @end
+
+              @field.root({ name: 'heightCm' })
+                @!field.label({ text: 'Altura (cm)' })
+                @!input.control({ type: 'number', step: '0.1', min: '0', value: user.heightCm, placeholder: '170' })
+                @!field.error()
+              @end
+            </div>
+
+            @section({
+              title: 'Condiciones médicas',
+              description: 'Si tienes alguna, limitamos tu consumo diario de sodio o purinas según su tope.',
+            })
+              <div class="checklist">
+                @each(condition in conditions)
+                  <label class="checklist__item">
+                    <input
+                      type="checkbox"
+                      name="conditionIds[]"
+                      value="{{ condition.id }}"
+                      {{ selectedConditionIds.includes(String(condition.id)) ? 'checked' : '' }}
+                    />
+                    {{ condition.name }}
+                  </label>
+                @end
+              </div>
+            @end
+
+            @section({
+              title: 'Alergias',
+              description: 'Para que el diario de comidas te avise si un alimento las contiene.',
+            })
+              <div class="checklist">
+                @each(allergy in allergies)
+                  <label class="checklist__item">
+                    <input
+                      type="checkbox"
+                      name="allergyIds[]"
+                      value="{{ allergy.id }}"
+                      {{ selectedAllergyIds.includes(String(allergy.id)) ? 'checked' : '' }}
+                    />
+                    {{ allergy.name }}
+                  </label>
+                @end
+              </div>
+            @end
+
+            <div class="form-actions">
+              @!button({ text: 'Guardar perfil', type: 'submit', variant: 'primary' })
+            </div>
+          @end
+        </div>
+      </div>
+    </div>
+  @end
+@end
