@@ -1,0 +1,51 @@
+@layouts.app({ title: 'Mi actividad' })
+  @page({ title: 'Mi actividad', description: 'Registra cuántos pasos diste hoy. Si ya registraste hoy, se actualiza en vez de duplicarse.' })
+    <div class="sidebar-layout">
+      @include('partials/client_sidebar')
+
+      <div class="sidebar-layout__content">
+        <div class="panel" style="max-width: 480px;">
+          @form({ route: 'client.activity_logs.store', method: 'POST' })
+            <div class="form-grid">
+              @field.root({ name: 'steps' })
+                @!field.label({ text: 'Pasos de hoy' })
+                @!input.control({ type: 'number', step: '1', min: '0', placeholder: '8000' })
+                @!field.error()
+              @end
+            </div>
+            <div class="form-actions">
+              @!button({ text: 'Registrar actividad', type: 'submit', variant: 'primary' })
+            </div>
+          @end
+        </div>
+
+        <div class="panel" style="margin-top: 24px;">
+          @section({ title: 'Histórico', description: 'Tus registros anteriores, del más reciente al más antiguo.' })
+            @if(logs.length === 0)
+              <p class="muted">Todavía no has registrado tu actividad.</p>
+            @else
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Pasos</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @each(log in logs)
+                      <tr>
+                        <td>{{ log.loggedAt.toFormat('dd/MM/yyyy') }}</td>
+                        <td>{{ log.steps }}</td>
+                      </tr>
+                    @end
+                  </tbody>
+                </table>
+              </div>
+            @end
+          @end
+        </div>
+      </div>
+    </div>
+  @end
+@end

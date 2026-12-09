@@ -9,6 +9,9 @@ import vine from '@vinejs/vine'
 export const updateClientProfileValidator = vine.create({
   objectiveId: vine.number().exists({ table: 'objectives', column: 'id' }),
   heightCm: vine.number().positive().max(300),
+  // Peso meta: opcional (sin el no se puede calcular la proyeccion, pero
+  // el resto del perfil si funciona sin el).
+  targetWeightKg: vine.number().positive().max(500).optional(),
   conditionIds: vine.array(vine.number().exists({ table: 'conditions', column: 'id' })).optional(),
   allergyIds: vine.array(vine.number().exists({ table: 'allergies', column: 'id' })).optional(),
 })

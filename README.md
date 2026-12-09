@@ -33,17 +33,27 @@ pantallas (menú lateral cuando inicia sesión):
   texto libre.
 - **Mi peso** (`/cliente/pesos`): registra su peso de hoy. Un registro
   por día — si vuelve a registrar el mismo día, se actualiza en vez de
-  duplicarse (así se "actualiza periódicamente").
+  duplicarse (así se "actualiza periódicamente"). Además de su peso
+  actual, en **Mi perfil** puede poner un **peso meta**, que junto a
+  este histórico alimenta la proyección del Dashboard.
+- **Mi actividad** (`/cliente/actividad`): registra cuántos pasos dio
+  hoy (mismo patrón de un registro por día). Las calorías quemadas se
+  estiman a partir del peso más reciente y se suman a la meta diaria
+  disponible (ver fórmula abajo).
 - **Diario de comidas** (`/cliente/comidas`): registra qué comió (con
   un dropdown de 3 niveles — categoría → subcategoría → alimento,
   reutilizando el mismo catálogo de Alimentos) y cuántos gramos. Se
   calculan automáticamente las calorías, proteína, carbohidratos y
   grasa de esa entrada y se suman al total del día.
 - **Dashboard** (`/dashboard`): resume el día — calorías y macros
-  consumidos vs. su meta diaria, más una recomendación por reglas
-  (nunca IA): cuánto le falta/sobró de calorías y proteína, y una
-  alerta si superó el tope de sodio o purinas de alguna de sus
-  condiciones.
+  consumidos vs. su meta diaria (ajustada por las calorías quemadas
+  caminando), más una recomendación por reglas (nunca IA): cuánto le
+  falta/sobró de calorías y proteína, una alerta si superó el tope de
+  sodio o purinas de alguna de sus condiciones, y, si puso un peso
+  meta, una **proyección**: a qué ritmo (kg/semana) viene bajando o
+  subiendo de peso según su histórico, y en cuántas semanas llegaría a
+  su meta si sigue así (con un aviso si ese ritmo es más rápido de lo
+  recomendado).
 
 La meta diaria se calcula en
 [`app/services/nutrition_calculator.ts`](app/services/nutrition_calculator.ts)
@@ -55,6 +65,14 @@ con una fórmula simple y documentable (sin pedir sexo/edad):
 - **Carbohidratos y grasa**: se reparten las calorías restantes (una
   vez cubierta la proteína) en un ratio fijo ~50 % / ~30 % del total
   calórico.
+- **Calorías quemadas por actividad** = pasos del día × 0.0005 × peso
+  (kg) — aproximación de ~35 kcal cada 1000 pasos para 70 kg. Se suman
+  a la meta de calorías del día (caminar más da margen para comer más).
+- **Proyección hacia el peso meta**: con al menos 2 registros de peso
+  en al menos 3 días de diferencia, se calcula la pendiente
+  (kg/día) entre el primer y el último registro y se extrapola hasta
+  el peso meta. Si la tendencia no va hacia la meta, se avisa en vez de
+  dar una fecha.
 
 Ambos campos (`calorieAdjustmentFactor`, `proteinFactorPerKg`) son
 exactamente los que ya existen en el catálogo **Objetivos** de la
@@ -104,7 +122,7 @@ Este proyecto cumple explícitamente los 3 puntos pedidos:
 ```
 app/
   controllers/admin/      Controladores de los 6 catálogos
-  controllers/client/     Perfil, registro de peso, diario de comidas
+  controllers/client/     Perfil, peso, actividad (pasos), diario de comidas
   controllers/dashboard_controller.ts   Resumen del día (o bienvenida si no es cliente)
   middleware/
     admin_only_middleware.ts     Restringe /admin al rol ADMIN

@@ -20,6 +20,17 @@ const BASE_KCAL_PER_KG = 24
 const CARBS_SHARE_OF_REMAINING = 0.625 // ~50% del total calorico
 const FAT_SHARE_OF_REMAINING = 0.375 // ~30% del total calorico
 
+/**
+ * Estimacion simple (sin IA) de kcal quemadas por paso caminado, en
+ * funcion del peso: ~35 kcal cada 1000 pasos para una persona de 70kg,
+ * que es el rango tipico citado para caminata a paso normal.
+ */
+const STEP_KCAL_FACTOR_PER_KG = 0.0005
+
+/** Minimo de dias entre el primer y ultimo registro de peso para que la
+ * proyeccion se considere confiable (muy pocos dias = mucho ruido). */
+const MIN_DAYS_FOR_PROJECTION = 3
+
 export type DailyGoals = {
   calories: number
   proteinG: number
@@ -63,6 +74,18 @@ export function computeDailyGoals(weightKg: number | null, objective: User['obje
 }
 
 /**
+ * Calorias quemadas por actividad fisica (pasos) en un dia, segun el
+ * peso mas reciente del cliente. Se suman a la meta diaria disponible
+ * (ver buildRecommendations): caminar mas da margen para comer mas.
+ */
+export function computeCaloriesBurnedFromSteps(steps: number, weightKg: number | null): number {
+  if (!weightKg || steps <= 0) {
+    return 0
+  }
+  return Math.round(steps * STEP_KCAL_FACTOR_PER_KG * weightKg)
+}
+
+/**
  * Suma lo que el cliente ya comio en una fecha dada, calculando cada
  * macro al vuelo (food.* por 100g x grams/100) a partir de sus
  * entradas del diario de comidas.
@@ -96,7 +119,8 @@ export async function computeDailyTotals(userId: number, date: DateTime): Promis
 export function buildRecommendations(
   totals: DailyTotals,
   goals: DailyGoals | null,
-  conditions: Array<{ name: string; maxSodiumMg: number | null; maxPurinesMg: number | null }>
+  conditions: Array<{ name: string; maxSodiumMg: number | null; maxPurinesMg: number | null }>,
+  caloriesBurned: number = 0
 ): string[] {
   const messages: string[] = []
 
@@ -105,7 +129,14 @@ export function buildRecommendations(
     return messages
   }
 
-  const remainingKcal = goals.calories - totals.calories
+  const effectiveGoalCalories = goals.calories + caloriesBurned
+  if (caloriesBurned > 0) {
+    messages.push(
+      `Quemaste aproximadamente ${caloriesBurned} kcal caminando hoy, asi que tu meta efectiva de hoy es ${effectiveGoalCalories} kcal.`
+    )
+  }
+
+  const remainingKcal = effectiveGoalCalories - totals.calories
   if (remainingKcal > 0) {
     messages.push(`Te quedan ${Math.round(remainingKcal)} kcal disponibles hoy para llegar a tu meta.`)
   } else {
@@ -131,4 +162,76 @@ export function buildRecommendations(
   }
 
   return messages
+}
+
+export type WeightProjection = {
+  weeksEstimate: number | null
+  message: string
+}
+
+/**
+ * Proyecta en cuantas semanas el cliente llegaria a su peso meta, segun
+ * la tendencia de sus ultimos registros de peso (regla simple: pendiente
+ * entre el primer y el ultimo registro, sin IA). Devuelve null si no hay
+ * peso meta configurado (el cliente aun no lo puso en su perfil).
+ */
+export function computeWeightProjection(
+  weightLogs: Array<{ weightKg: number; recordedAt: DateTime }>,
+  targetWeightKg: number | null
+): WeightProjection | null {
+  if (!targetWeightKg) {
+    return null
+  }
+
+  if (weightLogs.length < 2) {
+    return {
+      weeksEstimate: null,
+      message: 'Registra tu peso en al menos 2 días distintos (en "Mi peso") para calcular tu proyección hacia tu meta.',
+    }
+  }
+
+  const sorted = [...weightLogs].sort((a, b) => a.recordedAt.toMillis() - b.recordedAt.toMillis())
+  const first = sorted[0]
+  const last = sorted[sorted.length - 1]
+  const daysSpan = last.recordedAt.diff(first.recordedAt, 'days').days
+
+  if (daysSpan < MIN_DAYS_FOR_PROJECTION) {
+    return {
+      weeksEstimate: null,
+      message: `Tus registros de peso abarcan solo ${Math.round(daysSpan)} día(s). Sigue registrando unos días más para una proyección confiable.`,
+    }
+  }
+
+  const remainingKg = targetWeightKg - last.weightKg
+  if (Math.abs(remainingKg) < 0.3) {
+    return { weeksEstimate: 0, message: '¡Ya estás en tu peso meta (o muy cerca)!' }
+  }
+
+  const kgPerDay = (last.weightKg - first.weightKg) / daysSpan
+  const movingTowardGoal = (remainingKg > 0 && kgPerDay > 0.01) || (remainingKg < 0 && kgPerDay < -0.01)
+
+  if (!movingTowardGoal) {
+    return {
+      weeksEstimate: null,
+      message: `Tu peso no muestra una tendencia clara hacia tu meta de ${targetWeightKg} kg en los últimos ${Math.round(daysSpan)} días. Ajusta tu consumo o actividad para encaminarte.`,
+    }
+  }
+
+  const daysEstimate = remainingKg / kgPerDay
+  const weeksEstimate = Math.round((daysEstimate / 7) * 10) / 10
+  const kgPerWeek = Math.round(Math.abs(kgPerDay) * 700) / 100
+  const weekWord = weeksEstimate === 1 ? 'semana' : 'semanas'
+
+  let message = `Si sigues a este ritmo (${kgPerWeek} kg/semana), llegarías de ${last.weightKg} kg a tu meta de ${targetWeightKg} kg en aproximadamente ${weeksEstimate} ${weekWord}.`
+
+  // Aviso simple (sin IA): un ritmo mayor a 1 kg/semana suele considerarse
+  // poco saludable para la mayoria de personas, independiente del objetivo.
+  if (kgPerWeek > 1) {
+    message += ' Ese ritmo es más rápido de lo generalmente recomendado (máximo ~1 kg/semana); considera ajustarlo con un profesional de la salud.'
+  }
+
+  return {
+    weeksEstimate,
+    message,
+  }
 }

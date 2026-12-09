@@ -73,6 +73,9 @@ router
         router.get('pesos', [controllers.client.WeightLogs, 'index']).as('client.weight_logs.index')
         router.post('pesos', [controllers.client.WeightLogs, 'store']).as('client.weight_logs.store')
 
+        router.get('actividad', [controllers.client.ActivityLogs, 'index']).as('client.activity_logs.index')
+        router.post('actividad', [controllers.client.ActivityLogs, 'store']).as('client.activity_logs.store')
+
         router.get('comidas', [controllers.client.MealLogs, 'index']).as('client.meal_logs.index')
         router.post('comidas', [controllers.client.MealLogs, 'store']).as('client.meal_logs.store')
         router

@@ -10,6 +10,7 @@ import Condition from '#models/condition'
 import Allergy from '#models/allergy'
 import WeightLog from '#models/weight_log'
 import MealLog from '#models/meal_log'
+import ActivityLog from '#models/activity_log'
 
 const AuthFinder = withAuthFinder(() => hash.use('scrypt'), {
   uids: ['email'],
@@ -64,6 +65,14 @@ export default class User extends compose(BaseModel, AuthFinder) {
   @column()
   declare heightCm: number | null
 
+  /**
+   * Peso al que el cliente quiere llegar segun su objetivo. Junto al
+   * historico de weight_logs permite proyectar en cuanto tiempo llegaria
+   * si sigue con la tendencia actual (ver #services/nutrition_calculator).
+   */
+  @column()
+  declare targetWeightKg: number | null
+
   @manyToMany(() => Condition, { pivotTable: 'user_conditions' })
   declare conditions: ManyToMany<typeof Condition>
 
@@ -75,6 +84,9 @@ export default class User extends compose(BaseModel, AuthFinder) {
 
   @hasMany(() => MealLog)
   declare mealLogs: HasMany<typeof MealLog>
+
+  @hasMany(() => ActivityLog)
+  declare activityLogs: HasMany<typeof ActivityLog>
 
   get fullName() {
     return `${this.firstName} ${this.lastName}`

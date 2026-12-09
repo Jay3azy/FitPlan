@@ -27,7 +27,7 @@ export default class ProfileController {
     const user = auth.user!
     const data = await request.validateUsing(updateClientProfileValidator)
 
-    user.merge({ objectiveId: data.objectiveId, heightCm: data.heightCm })
+    user.merge({ objectiveId: data.objectiveId, heightCm: data.heightCm, targetWeightKg: data.targetWeightKg ?? null })
     await user.save()
 
     await user.related('conditions').sync(data.conditionIds ?? [])

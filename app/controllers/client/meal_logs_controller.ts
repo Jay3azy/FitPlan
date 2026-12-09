@@ -1,9 +1,15 @@
 import { DateTime } from 'luxon'
 import MealLog from '#models/meal_log'
 import WeightLog from '#models/weight_log'
+import ActivityLog from '#models/activity_log'
 import FoodCategory from '#models/food_category'
 import { createMealLogValidator } from '#validators/meal_log'
-import { computeDailyGoals, computeDailyTotals, buildRecommendations } from '#services/nutrition_calculator'
+import {
+  computeDailyGoals,
+  computeDailyTotals,
+  buildRecommendations,
+  computeCaloriesBurnedFromSteps,
+} from '#services/nutrition_calculator'
 import type { HttpContext } from '@adonisjs/core/http'
 
 /**
@@ -34,9 +40,15 @@ export default class MealLogsController {
       .orderBy('recordedAt', 'desc')
       .first()
 
+    const activity = await ActivityLog.query()
+      .where('userId', user.id)
+      .where('loggedAt', date.toSQLDate()!)
+      .first()
+
     const totals = await computeDailyTotals(user.id, date)
     const goals = computeDailyGoals(latestWeight?.weightKg ?? null, user.objective)
-    const recommendations = buildRecommendations(totals, goals, user.conditions)
+    const caloriesBurned = computeCaloriesBurnedFromSteps(activity?.steps ?? 0, latestWeight?.weightKg ?? null)
+    const recommendations = buildRecommendations(totals, goals, user.conditions, caloriesBurned)
 
     const categoryTree = await FoodCategory.query()
       .whereNull('parent_category_id')

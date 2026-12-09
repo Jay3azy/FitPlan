@@ -46,9 +46,33 @@
               @end
             @end
 
+            @section({ title: 'Mi actividad hoy' })
+              <div class="form-grid">
+                <div class="field">
+                  <span class="field__label">Pasos de hoy</span>
+                  <p style="font-size: 20px; font-weight: 600; margin: 2px 0;">{{ todaySteps }}</p>
+                </div>
+                <div class="field">
+                  <span class="field__label">Calorías quemadas (estimado)</span>
+                  <p style="font-size: 20px; font-weight: 600; margin: 2px 0;">{{ caloriesBurned }}</p>
+                </div>
+              </div>
+            @end
+
+            @if(projection)
+              @section({ title: 'Proyección hacia tu meta de peso' })
+                @alert.root({ variant: projection.weeksEstimate !== null ? 'success' : 'destructive' })
+                  @!alert.title({ text: projection.message })
+                @end
+              @end
+            @end
+
             <div class="form-actions">
               @link({ route: 'client.meal_logs.index', class: 'btn btn--primary btn--sm' })
                 Registrar una comida
+              @end
+              @link({ route: 'client.activity_logs.index', class: 'btn btn--secondary btn--sm' })
+                Registrar mis pasos
               @end
               @link({ route: 'client.weight_logs.index', class: 'btn btn--secondary btn--sm' })
                 Actualizar mi peso

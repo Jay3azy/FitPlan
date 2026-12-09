@@ -27,7 +27,17 @@
                 @!input.control({ type: 'number', step: '0.1', min: '0', value: user.heightCm, placeholder: '170' })
                 @!field.error()
               @end
+
+              @field.root({ name: 'targetWeightKg' })
+                @!field.label({ text: 'Peso meta (kg)' })
+                @!input.control({ type: 'number', step: '0.1', min: '0', value: user.targetWeightKg, placeholder: '65' })
+                @!field.error()
+              @end
             </div>
+
+            <p class="muted" style="margin-top: -8px;">
+              Opcional: con tu peso meta y tu histórico en "Mi peso", el Dashboard te muestra una proyección de en cuánto tiempo llegarías si sigues con tu tendencia actual.
+            </p>
 
             @section({
               title: 'Condiciones médicas',
